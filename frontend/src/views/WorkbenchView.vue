@@ -21,8 +21,24 @@
         <button class="btn ghost" data-testid="batch-rollback" type="button" @click="batchRollbackAll" :disabled="confirmedCount === 0">
           批量撤回({{ confirmedCount }})
         </button>
+        <RouterLink v-if="meta.key === 'lock'" class="btn" data-testid="open-lock-review" to="/lock-review">
+          锁定文件复查
+        </RouterLink>
       </div>
     </header>
+
+    <details v-if="meta.key === 'lock' && lockReviewResults.length" class="cross-module-panel" data-testid="lock-review-results">
+      <summary>已回写的锁定文件复查结论（{{ lockReviewResults.length }} 条）</summary>
+      <ul class="cross-list">
+        <li v-for="result in lockReviewResults" :key="`${result.packageId}-${result.lockId}-${result.decidedAt}`">
+          LOCK #{{ result.lockId }} {{ result.filePath }}：
+          {{ result.verdict === 'accepted' ? '接受' : '拒绝' }} ·
+          规则 v{{ result.ruleVersion }}「{{ result.ruleTitle }}」 ·
+          证据缓存 {{ result.evidenceCacheKey || '无' }} ·
+          {{ result.decidedAt }} {{ result.decidedBy }}
+        </li>
+      </ul>
+    </details>
 
     <details class="cross-module-panel" v-if="crossModuleData.length">
       <summary>跨模块关联数据</summary>
@@ -124,7 +140,9 @@ import {
   batchConfirm,
   batchRollback,
 } from '@/api/local-service'
+import { listAppliedResults } from '@/api/review-results'
 import { listRows } from '@/data/local-store'
+import type { ReviewResult } from '@/data/review-types'
 import type { EntryRow } from '@/data/types'
 
 const props = defineProps<{ moduleKey: string }>()
@@ -153,6 +171,16 @@ const statusSummary = computed(() =>
 )
 const confirmedCount = computed(() => rows.value.filter(r => r.status === '已确认').length)
 const batchPending = computed(() => rows.value.filter(r => r.status === '待确认').length)
+const lockReviewResults = computed<ReviewResult[]>(() => {
+  if (meta.key !== 'lock') return []
+  const byLock = new Map<number, ReviewResult>()
+  for (const result of listAppliedResults()) {
+    if (!rows.value.some((row) => Number(row.id) === Number(result.lockId))) continue
+    const latest = byLock.get(result.lockId)
+    if (!latest || latest.decidedAt < result.decidedAt) byLock.set(result.lockId, result)
+  }
+  return [...byLock.values()]
+})
 
 // 跨模块关联数据展示
 const crossModuleData = computed(() => {

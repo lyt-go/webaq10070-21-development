@@ -51,6 +51,7 @@ const navGroups: NavGroup[] = [
       { label: '构建产物', path: '/artifact' },
       { label: '依赖清单', path: '/dep' },
       { label: '锁定文件', path: '/lock' },
+      { label: '锁定文件复查', path: '/lock-review' },
     ],
   },
   {
